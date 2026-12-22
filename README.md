@@ -22,7 +22,7 @@ Arquitectura hexagonal ligera y atomic design, sin dependencias ni paso de compi
 
 | Carpeta | Qué contiene |
 | --- | --- |
-| `src/dominio` | Hitos, robótica, predicciones, series anuales, tiempo y geometría de las figuras. No depende del navegador. |
+| `src/dominio` | Hitos, empresas, robótica, predicciones, series anuales, tiempo y geometría de las figuras. No depende del navegador. |
 | `src/aplicacion` | `recorrido.js` convierte el scroll en estado; `idioma.js` guarda los textos de la interfaz. |
 | `src/adaptadores` | WebGL, lienzo del espectrograma y preferencias del navegador. |
 | `src/ui` | Átomos, moléculas y organismos. |
@@ -37,6 +37,7 @@ Arquitectura hexagonal ligera y atomic design, sin dependencias ni paso de compi
 - **Centros de datos:** centros a gran escala según Synergy Research Group (390 a finales de 2017, 1.360 a finales de 2025). No son todos los que existen. 2019, 2021 y 2022 se interpolan. Desde 2026 es una previsión propia que reparte hasta 2030 los 915 proyectos en cartera.
 - **Energía:** serie de la Agencia Internacional de la Energía, 2020 a 2030. De 2017 a 2019 se calcula hacia atrás con el 12 % anual que da la propia agencia.
 - **Robótica:** robots industriales de la Federación Internacional de Robótica (World Robotics 2026). Humanoides de Omdia y de estimaciones del primer semestre de 2026, que varían entre 19.000 y 25.000. Previsión de 2030 de Goldman Sachs.
+- **Empresas:** usuarios e ingresos del tercer trimestre de 2026, estimación de Counterpoint Research. Son estimaciones de una consultora, no cuentas auditadas. Para actualizar el capítulo: `src/dominio/empresas.js`.
 - **Predicciones:** estimaciones de Claude a 22 de diciembre de 2026.
 - **Espectrograma:** ilustración, no una medición.
 
