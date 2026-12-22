@@ -1,0 +1,8 @@
+{
+  "name": "ia-evolution",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "La evolución y el futuro de la IA: historia interactiva de 2018 a 2029",
+  "scripts": { "start": "npx serve .", "test": "node --test pruebas/*.test.js" }
+}
