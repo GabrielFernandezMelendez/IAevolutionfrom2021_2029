@@ -11,6 +11,7 @@ import { marcador, actualizaMarcador } from "./ui/moleculas/marcador.js";
 import { creaRevelado } from "./ui/moleculas/revelado.js";
 import { escena as pintaEscena } from "./ui/organismos/escena.js";
 import { portada, casoEim1, centros, implicaciones, corte, fuentes } from "./ui/organismos/bandas.js";
+import { competidores } from "./ui/organismos/competidores.js";
 import { linea, creaLinea } from "./ui/organismos/linea.js";
 import { creaSimulacion } from "./ui/organismos/simulacion.js";
 import { ARTE } from "./ui/atomos/ilustraciones.js";
@@ -18,18 +19,18 @@ import { ARTE } from "./ui/atomos/ilustraciones.js";
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const quieto = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const TODOS = [...HITOS, ...ROBOTICA, ...PREDICCIONES], FECHAS = { eim1: [2026,12,17], implica: [2026,12,31] };
-const FRONTAL = new Set(["zeta","tunel","iris","panal","candado","fuga","brazo","mano","fila"]); // figuras que se miran de frente
+const FRONTAL = new Set(["zeta","tunel","iris","panal","candado","fuga","brazo","mano","fila","chip","campana"]); // figuras que se miran de frente
 let l = leeIdioma(), _, tramos = [], puntos = [], mover, sim, rev, laminas = [], ancho = 1, alto = 1, barra = 1, cab = 1, zona = 1, suv = null, raton = [0,0];
 const lienzo = $("#tierra"), escena = (() => { try { return crearEscena(lienzo); } catch (e) { console.error(e); return null; } })();
-const nombre = s => s.hito ? elige(s.hito.t, l) : _({ inicio: "antes", eim1: "m4", centros: "centros", implica: "iT", futuro: "fT", fuentes: "m7" }[s.id]);
+const nombre = s => s.hito ? elige(s.hito.t, l) : _({ inicio: "antes", eim1: "m4", centros: "centros", compiten: "mq", implica: "iT", futuro: "fT", fuentes: "m7" }[s.id]);
 
 function monta() {
   _ = traductor(l); document.documentElement.lang = l; document.title = _("titulo");
   const h2 = HITOS.length, p0 = h2 + ROBOTICA.length, id = t => "e-" + HITOS.findIndex(h => h.t[0].startsWith(t));
   $("#cabecera").innerHTML = marcador(_) + `<div class="der-c"><div class="idioma" role="group" aria-label="Idioma / Language"><button data-l="es" aria-pressed="${l === "es"}">ES</button><button data-l="en" aria-pressed="${l === "en"}">EN</button></div>
-<details id="menu"><summary aria-label="${_("menu")}"><span>${_("menu")}</span><i></i></summary><nav>${[["e-0","m1"],[id("ChatGPT"),"m2"],[id("Los agentes toman"),"m3"],["eim1","m4"],["centros","centros"],["e-" + h2,"robotica"],["futuro","m6"],["fuentes","m7"]].map(([h, t]) => `<a href="#${h}">${_(t)}</a>`).join("")}</nav></details></div>`;
+<details id="menu"><summary aria-label="${_("menu")}"><span>${_("menu")}</span><i></i></summary><nav>${[["e-0","m1"],[id("ChatGPT"),"m2"],[id("Los agentes toman"),"m3"],["eim1","m4"],["centros","centros"],["compiten","mq"],["e-" + h2,"robotica"],["futuro","m6"],["fuentes","m7"]].map(([h, t]) => `<a href="#${h}">${_(t)}</a>`).join("")}</nav></details></div>`;
   const E = (L, b) => L.map((h, i) => pintaEscena(h, "e-" + (b + i), b + i, l, _)).join("");
-  $("#recorrido").innerHTML = portada(_) + E(HITOS, 0) + casoEim1(_) + centros(_) + E(ROBOTICA, h2) + implicaciones(_) + corte(_) + E(PREDICCIONES, p0) + fuentes(_);
+  $("#recorrido").innerHTML = portada(_) + E(HITOS, 0) + casoEim1(_) + centros(_) + competidores(l, _) + E(ROBOTICA, h2) + implicaciones(_) + corte(_) + E(PREDICCIONES, p0) + fuentes(_);
   $("#tiempo").innerHTML = linea(l, _);
   mide();
   puntos = tramos.filter(s => s.hito?.f || s.id === "eim1").map(s => ({ t: s.t0, campo: s.hito?.campo || "riesgo", s: s.id }));

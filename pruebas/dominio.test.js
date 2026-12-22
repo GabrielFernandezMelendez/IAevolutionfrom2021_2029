@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { CENTROS, ENERGIA, valorEn, crecimiento } from "../src/dominio/series.js";
 import { NOMBRES, crudo, normaliza } from "../src/dominio/figuras.js";
 import { HITOS } from "../src/dominio/hitos.js";
+import { EMPRESAS } from "../src/dominio/empresas.js";
 import { ROBOTICA } from "../src/dominio/robotica.js";
 import { PREDICCIONES } from "../src/dominio/predicciones.js";
 import { aMes, TOTAL } from "../src/dominio/tiempo.js";
@@ -23,6 +24,10 @@ test("cada escena está completa en los dos idiomas, en orden y con figura", () 
     assert.ok(NOMBRES.includes(h.figura), h.figura); assert.ok(h.f || h.epoca);
     if (i && h.f) assert.ok(aMes(h.f) >= aMes(L[i-1].f), h.t[0]);
   });
+});
+test("cada empresa tiene apuesta, ventaja y punto débil en los dos idiomas", () => {
+  for (const e of EMPRESAS) for (const k of ["de", "apuesta", "ventaja", "debil"]) assert.ok(e[k]?.length === 2 && e[k].every(Boolean), e.n + " " + k);
+  const L = EMPRESAS.filter(e => e.ingresos != null).map(e => e.ingresos); assert.deepEqual(L, [...L].sort((a, b) => b - a));
 });
 const U = 800, tramosDePrueba = () => { let y = 0; const T = [{ id: "inicio", tipo: "portada", arriba: 0, alto: 900 }]; y = 900;
   HITOS.forEach((hito, i) => { T.push({ id: "e-" + i, tipo: "escena", arriba: y, alto: 0, hito }); y += 2200 + (i%3)*400; });
