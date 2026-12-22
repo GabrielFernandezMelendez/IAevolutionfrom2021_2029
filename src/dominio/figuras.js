@@ -23,7 +23,32 @@ export function geodesica(n = 3) {
   const E = new Set(); for (const t of F) for (let i = 0; i < 3; i++) { const a = t[i], b = t[(i+1)%3]; E.add(a < b ? a+"_"+b : b+"_"+a); }
   return { seg: [...E].map(e => { const [a,b] = e.split("_"); return [...V[a], ...V[b]]; }), V, F };
 }
+// Cápsula de alambre entre dos puntos: la pieza con la que se construyen los robots.
+const capsula = (o, a, b, ra, rb = ra, n = 6, m = 8) => {
+  const d = uni([b[0]-a[0], b[1]-a[1], b[2]-a[2]]), u = uni(Math.abs(d[1]) > .9 ? [d[1],-d[0],0] : [d[2],0,-d[0]]), v = [d[1]*u[2]-d[2]*u[1], d[2]*u[0]-d[0]*u[2], d[0]*u[1]-d[1]*u[0]];
+  const P = (i, j) => { const k = i/n, t = j/m*TAU, r = (ra + (rb-ra)*k) * (.55 + .45*Math.sin(Math.PI*Math.min(1, Math.max(0, .12 + k*.76)))**.5); return [0,1,2].map(c => a[c] + (b[c]-a[c])*k + (u[c]*Math.cos(t) + v[c]*Math.sin(t))*r); };
+  for (let i = 0; i <= n; i++) for (let j = 0; j < m; j++) { l(o, P(i,j), P(i,j+1)); if (i < n) l(o, P(i,j), P(i+1,j)); }
+};
+const bola = (o, c, r, n = 1) => { for (const s of geodesica(n).seg) o.push(s.map((v,i) => v*r + c[i%3])); };
+/** Humanoide. paso = amplitud de la zancada; pos y k lo colocan y escalan. */
+const humano = (o, paso = 0, pos = [0,0,0], k = 1, fino = 1) => {
+  const T = p => suma(por(p, k), pos), c = (a, b, r, q) => capsula(o, T(a), T(b), r*k, (q ?? r)*k, fino ? 6 : 2, fino ? 8 : 5), z = paso;
+  bola(o, T([0,.8,z*.12]), .125*k, fino ? 2 : 1);
+  c([0,.6,z*.08],[0,.12,0],.2,.14); c([-.13,.06,0],[.13,.06,0],.1);
+  for (const s of [-1,1]) { const f = s*z;
+    c([s*.24,.56,z*.07],[s*.3,.28 + Math.abs(f)*.06,-f*.3],.066,.052); c([s*.3,.28 + Math.abs(f)*.06,-f*.3],[s*.27,.04 + Math.abs(f)*.3,-f*.3 + (z ? .2 : .04)],.05,.036); bola(o, T([s*.27,.02 + Math.abs(f)*.32,-f*.3 + (z ? .23 : .05)]), .05*k, fino ? 1 : 0);
+    const r = [s*.13,-.4 + (f > 0 ? .1*z : 0), f*.3 + z*.06], t = [s*.13,-.82 + (f < 0 ? .22*z : 0), f*.42 - (f < 0 ? .22 : 0)];
+    c([s*.12,.02,0], r, .1, .075); c(r, t, .07, .045); c(suma(t,[0,-.02,-.05]), suma(t,[0,-.03,.16]), .045, .035); }
+};
 const FIG = {
+  brazo() { const o = [], c = (a,b,r,q) => capsula(o,a,b,r,q,9,14); for (let i=0;i<5;i++) linea(o, 40, u => [Math.cos(u*TAU)*(.5-i*.05)-.25, -.92+i*.05, Math.sin(u*TAU)*(.5-i*.05)], true); c([-.25,-.72,0],[-.25,-.42,0],.24,.2); bola(o,[-.25,-.32,0],.2,2); c([-.25,-.3,0],[-.5,.42,0],.15,.12); bola(o,[-.5,.48,0],.16,2); c([-.5,.48,0],[.32,.66,0],.13,.09); bola(o,[.36,.66,0],.11,2); c([.36,.66,0],[.52,.3,0],.075,.06); bola(o,[.53,.24,0],.08,1); for (const s of [-1,1]) { c([.53,.22,0],[.53+s*.15,.08,0],.035,.03); c([.53+s*.15,.08,0],[.53+s*.07,-.12,0],.03,.02); } caja(o,[.53,-.2,0],.1); caja(o,[.53,-.2,0],.07); caja(o,[.53,-.2,0],.04); return o; },
+  humanoide() { const o = []; humano(o); return o; },
+  corredor() { const o = []; humano(o, 1); for (let i=0;i<7;i++) for (const s of [-.13,.13]) l(o,[s,-.93,-1+i*.3],[s,-.93,-.82+i*.3]); return o; },
+  fila() { const o = []; for (let i=-2;i<=2;i++) for (let j=-1;j<=1;j++) humano(o, 0, [i*.36, -.05 + j*-.02, j*.46], .46, 0); return o; },
+  mano() { const o = [], c = (a,b,r,q) => capsula(o,a,b,r,q,7,9); c([0,-.95,0],[0,-.55,0],.17,.2); for (const x of [-.2,-.07,.07,.2]) c([x*.6,-.55,0],[x*1.25,.02,0],.1,.09); [[-.3,.5,.95],[-.1,.62,1],[.11,.58,1],[.31,.42,.92]].forEach(([x,h],i) => { const b = [x*.86,.05,0], m = [x*1.05,.05+h*.5,.05], t = [x*1.12,.05+h*.82,.16], f = [x*1.14,.05+h*1.02,.32]; c(b,m,.075,.066); c(m,t,.064,.056); c(t,f,.054,.036); bola(o,b,.082,1); bola(o,m,.07,1); bola(o,t,.06,1); }); c([.2,-.42,.02],[.5,-.12,.16],.088,.075); c([.5,-.12,.16],[.56,.14,.32],.068,.045); bola(o,[.5,-.12,.16],.08,1); return o; },
+  casa() { const o = []; const f = (k, y, g) => { const T = p => gira([p[0]*k, p[1]*k + y, p[2]*k], g), n = 8; for (let i=0;i<=n;i++) { const u = i/n*1.4-.7, h = i/n*.8-.7; for (const s of [-.55,.55]) { l(o,T([u,-.7,s]),T([u,.1,s])); if (i<=n) l(o,T([-.7,h,s]),T([.7,h,s])); } for (const s of [-.7,.7]) { const w = i/n*1.1-.55; l(o,T([s,-.7,w]),T([s,.1 + (.55-Math.abs(w))*1.05,w])); l(o,T([s,h,-.55]),T([s,h,.55])); } for (const s of [-1,1]) l(o,T([i/n*1.6-.8,.02,s*.63]),T([i/n*1.6-.8,.68,0])); } for (let i=0;i<=5;i++) for (const s of [-1,1]) l(o,T([-.8,.02+i*.132,s*(.63-i*.126)]),T([.8,.02+i*.132,s*(.63-i*.126)])); }; f(1,-.05,0); f(.5,-.34,.2); f(.25,-.5,.4); f(.125,-.58,.6); return o; },
+  cinta() { const o = [], n = 90, P = (u, w) => { const a = u*TAU*1.6, r = .3 + u*.62; return [Math.cos(a)*r, w*.42 + Math.sin(u*9)*.1, Math.sin(a)*r]; }; for (const w of [-1,-.8,.8,1]) linea(o, n*2, u => P(u,w)); for (let i=0;i<=n;i++) { const u = i/n; if (i%5===0) { l(o,P(u,-.8),P(u,.8)); l(o,P(u+.004,-.8),P(u+.004,.8)); } l(o,P(u,-1),P(u,-.8)); l(o,P(u,1),P(u,.8)); if (i%5 && i%5 < 4) for (let j=0;j<4;j++) { const y = Math.sin(i*.9 + j)*.25 + j*.32-.5; l(o,P(u,y),P(u+1/n,Math.sin((i+1)*.9 + j)*.25 + j*.32-.5)); } } return o; },
+  semilla() { const o = [], n = 610, P = i => { const y = 1 - 2*(i+.5)/n, a = i*2.399963, r = Math.sqrt(1-y*y), k = .96 + .05*Math.sin(i*.6); return [Math.cos(a)*r*k, y*k, Math.sin(a)*r*k]; }; for (const s of [8,13,21,34]) for (let i=0;i+s<n;i++) if (s < 34 || i%2) l(o,P(i),P(i+s)); for (let i=0;i<n;i+=9) l(o,por(P(i),.3),por(P(i),.94)); return o; },
   arbol() { const o = []; sem = 7; const rama = (p, d, r, n) => { const q = suma(p, por(d, r)); l(o, p, q); if (!n) return; for (let i = 0; i < 3; i++) { const a = i/3*TAU + n*.9, u = uni(suma(d, [Math.cos(a)*.62, .12, Math.sin(a)*.62])); rama(q, u, r*.76, n-1); } }; rama([0,-1,0],[0,1,0],.5,6); return o; },
   cubos() { const o = []; for (let i = 0; i < 9; i++) { const r = .6*Math.pow(.8,i), a = i*.16; caja(o,[0,0,0],r,r,r,p => gira(p,a,a*.6)); } for (let x = -1; x < 2; x += 2) for (let y = -1; y < 2; y += 2) for (let z = -1; z < 2; z += 2) for (let i = 1; i < 6; i++) caja(o, [x*.6,y*.6,z*.6], .15*Math.pow(.72,i-1)); return o; },
   menger() { const o = [], f = (c, r, n) => { if (!n) return caja(o, c, r); for (let x=-1;x<2;x++) for (let y=-1;y<2;y++) for (let z=-1;z<2;z++) if (Math.abs(x)+Math.abs(y)+Math.abs(z) > 1) f([c[0]+x*r*2/3, c[1]+y*r*2/3, c[2]+z*r*2/3], r/3, n-1); }; f([0,0,0], .62, 2); return o.filter((_, i) => i % 2 === 0 || i < 900); },

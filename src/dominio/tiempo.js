@@ -2,7 +2,7 @@
 export const MESES = {
  es:["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"],
  en:["January","February","March","April","May","June","July","August","September","October","November","December"]};
-export const TOTAL = 144;
+export const TOTAL = 156; // hasta diciembre de 2030
 export const aMes = ([y, m, d]) => (y - 2018) * 12 + m - 1 + (d - 1) / 31;
 export const HOY = aMes([2026, 12, 22]);
 export const fecha = ([y, m, d], l) => l === "es" ? `${d} de ${MESES.es[m-1]} de ${y}` : `${d} ${MESES.en[m-1]} ${y}`;

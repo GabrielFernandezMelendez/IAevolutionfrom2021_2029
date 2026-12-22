@@ -1,13 +1,15 @@
 // Punto de entrada: une dominio, aplicación, adaptadores e interfaz.
 import { HITOS } from "./dominio/hitos.js";
+import { ROBOTICA } from "./dominio/robotica.js";
 import { PREDICCIONES } from "./dominio/predicciones.js";
-import { aMes, mezcla, limita, suave, TOTAL } from "./dominio/tiempo.js";
-import { prepara, estadoEn, FASE } from "./aplicacion/recorrido.js";
+import { mezcla, limita, suave, TOTAL } from "./dominio/tiempo.js";
+import { prepara, estadoEn } from "./aplicacion/recorrido.js";
 import { traductor, elige } from "./aplicacion/idioma.js";
 import { crearEscena, proyecta } from "./adaptadores/escenaWebGL.js";
 import { leeIdioma, guardaIdioma } from "./adaptadores/preferencias.js";
 import { marcador, actualizaMarcador } from "./ui/moleculas/marcador.js";
-import { panel } from "./ui/organismos/escena.js";
+import { creaRevelado } from "./ui/moleculas/revelado.js";
+import { escena as pintaEscena } from "./ui/organismos/escena.js";
 import { portada, casoEim1, centros, implicaciones, corte, fuentes } from "./ui/organismos/bandas.js";
 import { linea, creaLinea } from "./ui/organismos/linea.js";
 import { creaSimulacion } from "./ui/organismos/simulacion.js";
@@ -15,82 +17,73 @@ import { ARTE } from "./ui/atomos/ilustraciones.js";
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const quieto = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const TODOS = [...HITOS, ...PREDICCIONES], EIM1 = { f: [2026,12,17], campo: "riesgo", t: ["El caso EIM1", "The EIM1 case"] }, LINEA = [...HITOS, EIM1, ...PREDICCIONES];
-const FRONTAL = new Set(["zeta","tunel","iris","panal","candado","fuga"]); // figuras que se miran de frente
-let l = leeIdioma(), _, tramos = [], mover, sim, ancho = 1, alto = 1, barra = 1, cab = 1, suv = null, activo = null, raton = [0,0];
-const escena = (() => { try { return crearEscena($("#tierra")); } catch (e) { console.error(e); return null; } })();
+const TODOS = [...HITOS, ...ROBOTICA, ...PREDICCIONES], FECHAS = { eim1: [2026,12,17], implica: [2026,12,31] };
+const FRONTAL = new Set(["zeta","tunel","iris","panal","candado","fuga","brazo","mano","fila"]); // figuras que se miran de frente
+let l = leeIdioma(), _, tramos = [], puntos = [], mover, sim, rev, laminas = [], ancho = 1, alto = 1, barra = 1, cab = 1, zona = 1, suv = null, raton = [0,0];
+const lienzo = $("#tierra"), escena = (() => { try { return crearEscena(lienzo); } catch (e) { console.error(e); return null; } })();
+const nombre = s => s.hito ? elige(s.hito.t, l) : _({ inicio: "antes", eim1: "m4", centros: "centros", implica: "iT", futuro: "fT", fuentes: "m7" }[s.id]);
 
 function monta() {
   _ = traductor(l); document.documentElement.lang = l; document.title = _("titulo");
+  const h2 = HITOS.length, p0 = h2 + ROBOTICA.length, id = t => "e-" + HITOS.findIndex(h => h.t[0].startsWith(t));
   $("#cabecera").innerHTML = marcador(_) + `<div class="der-c"><div class="idioma" role="group" aria-label="Idioma / Language"><button data-l="es" aria-pressed="${l === "es"}">ES</button><button data-l="en" aria-pressed="${l === "en"}">EN</button></div>
-<details id="menu"><summary aria-label="${_("menu")}"><span>${_("menu")}</span><i></i></summary><nav>${[["e-0","m1"],["e-6","m2"],["e-11","m3"],["eim1","m4"],["centros","centros"],["futuro","m6"],["fuentes","m7"]].map(([h, t]) => `<a href="#${h}">${_(t)}</a>`).join("")}</nav></details></div>`;
-  const hueco = i => `<section class="hueco" id="e-${i}" data-tipo="escena" data-h="${i}"></section>`, n = HITOS.length;
-  $("#recorrido").innerHTML = portada(_) + HITOS.map((h, i) => hueco(i)).join("") + casoEim1(_) + centros(_) + implicaciones(_) + corte(_) + PREDICCIONES.map((h, i) => hueco(i + n)).join("") + fuentes(_);
-  $("#paneles").innerHTML = TODOS.map((h, i) => panel(h, i, l, _)).join("");
+<details id="menu"><summary aria-label="${_("menu")}"><span>${_("menu")}</span><i></i></summary><nav>${[["e-0","m1"],[id("ChatGPT"),"m2"],[id("Los agentes toman"),"m3"],["eim1","m4"],["centros","centros"],["e-" + h2,"robotica"],["futuro","m6"],["fuentes","m7"]].map(([h, t]) => `<a href="#${h}">${_(t)}</a>`).join("")}</nav></details></div>`;
+  const E = (L, b) => L.map((h, i) => pintaEscena(h, "e-" + (b + i), b + i, l, _)).join("");
+  $("#recorrido").innerHTML = portada(_) + E(HITOS, 0) + casoEim1(_) + centros(_) + E(ROBOTICA, h2) + implicaciones(_) + corte(_) + E(PREDICCIONES, p0) + fuentes(_);
   $("#tiempo").innerHTML = linea(l, _);
-  mover = creaLinea($("#tiempo"), LINEA, l, _, t => { const c = tramos.filter(s => s.hito || s.id === "eim1").reduce((a, s) => Math.abs((s.id === "eim1" ? aMes(EIM1.f) : s.t) - t) < Math.abs((a.id === "eim1" ? aMes(EIM1.f) : a.t) - t) ? s : a); ir(c); });
-  sim?.fin(); sim = creaSimulacion(l); activo = null;
+  mide();
+  puntos = tramos.filter(s => s.hito?.f || s.id === "eim1").map(s => ({ t: s.t0, campo: s.hito?.campo || "riesgo", s: s.id }));
+  mover = creaLinea($("#tiempo"), puntos, l, _, t => ir(tramos.find(s => s.id === puntos.reduce((a, p) => Math.abs(p.t - t) < Math.abs(a.t - t) ? p : a).s)));
+  sim?.fin(); sim = creaSimulacion(l); rev?.fin(); rev = creaRevelado($("#recorrido"));
+  laminas = $$("[data-arte]").map(el => ({ el, a: ARTE[el.dataset.arte], t0: null })).filter(x => x.a.anima);
   $$(".idioma button").forEach(b => b.onclick = () => cambia(b.dataset.l));
   $$("#menu a").forEach(a => a.onclick = e => { e.preventDefault(); $("#menu").open = false; ir(tramos.find(s => "#" + s.id === a.getAttribute("href"))); });
-  $("#sig").onclick = () => { const p = paradas().find(v => v > scrollY + 20); if (p != null) sube(p); };
-  $("#ant").onclick = () => sube(paradas().filter(v => v < scrollY - 20).pop() ?? 0);
-  mide();
+  $("#sig").onclick = () => { const s = tramos.find(s => parada(s) > scrollY + 20); if (s) ir(s); };
+  $("#ant").onclick = () => ir(tramos.filter(s => parada(s) < scrollY - 20).pop() || tramos[0]);
 }
 function cambia(n) { // conserva el punto de lectura al cambiar de idioma
-  if (n === l) return; const e = estadoEn(tramos, scrollY); l = n; guardaIdioma(n); monta(); const s = tramos[e.i]; scrollTo({ top: s.arriba + s.alto*e.p, behavior: "instant" }); suv = null;
+  if (n === l) return; const e = estadoEn(tramos, scrollY, alto); l = n; guardaIdioma(n); monta(); const s = tramos[e.i]; scrollTo({ top: s.arriba + s.alto*e.p, behavior: "instant" }); suv = null;
 }
 function mide() {
   ancho = innerWidth; alto = innerHeight; barra = $("#tiempo").offsetHeight; cab = $("#cabecera").offsetHeight;
-  tramos = prepara($$("#recorrido > section").map(el => { const r = el.getBoundingClientRect(); return { el, id: el.id, tipo: el.dataset.tipo, hito: TODOS[el.dataset.h], n: el.dataset.h == null ? -1 : +el.dataset.h, arriba: r.top + scrollY - (el.dataset.tipo === "banda" ? cab - 1 : 0), alto: r.height }; }));
-  // si un panel no cabe, se encoge primero la lámina y luego un poco la letra
-  const cabe = p => { const c = getComputedStyle(p); return p.firstElementChild.offsetHeight <= p.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) + 1; };
-  const AJUSTE = [[1,1],[1,.9],[.96,.84],[.93,.78],[.92,.7],[.9,.62],[.88,.54],[.86,.46]]; // [letra, lámina]
-  for (const p of $$(".panel")) {
-    const era = p.className; p.classList.add("fb");
-    for (const [f, z] of AJUSTE) { p.style.setProperty("--f", f); p.style.setProperty("--z", z); if (cabe(p)) break; }
-    p.className = era;
-  }
+  zona = cab + (alto - barra - cab)*.36; document.documentElement.style.setProperty("--zona", zona + "px"); // franja de la Tierra en móvil
+  tramos = prepara($$("#recorrido > section").map(el => { const r = el.getBoundingClientRect(), top = r.top + scrollY, tipo = el.dataset.tipo;
+    return { el, id: el.id, tipo, hito: TODOS[el.dataset.h], top, arriba: Math.max(0, tipo === "escena" ? top - alto*.45 : tipo === "banda" ? top - cab + 1 : top), alto: r.height }; }), FECHAS);
 }
-const sube = y => scrollTo({ top: y, behavior: quieto ? "auto" : "smooth" });
-const ir = s => sube(s.tipo === "escena" ? s.arriba + s.alto*FASE.paradaA : s.arriba);
-const paradas = () => tramos.flatMap(s => s.tipo === "escena" ? [s.arriba + s.alto*FASE.paradaA, s.arriba + s.alto*FASE.paradaB] : [s.arriba]);
+const parada = s => s.tipo === "escena" ? s.top - (ancho <= 900 ? zona : cab) : s.arriba;
+const ir = s => scrollTo({ top: parada(s), behavior: quieto ? "auto" : "smooth" });
 addEventListener("keydown", e => { if (e.target.closest("input,summary")) return; if (e.key === "ArrowRight") { e.preventDefault(); $("#sig").click(); } if (e.key === "ArrowLeft") { e.preventDefault(); $("#ant").click(); } });
 addEventListener("click", e => { if (!e.target.closest("#menu")) $("#menu").open = false; });
 addEventListener("pointermove", e => { raton = [e.clientX/ancho - .5, e.clientY/alto - .5]; });
 
-let reloj = 0, ult = 0, inicio = 0, faseAct = "", mx = 0, my = 0;
-export function cuadro(ms) {
+let reloj = 0, ult = 0, mx = 0, my = 0;
+function cuadro(ms) {
   const s = ms/1000, dt = limita(s - ult, 0, .05); ult = s; reloj += dt;
-  suv = suv == null || quieto || Math.abs(scrollY - suv) < .4 ? scrollY : mezcla(suv, scrollY, .14);
-  const e = estadoEn(tramos, suv + .5), libre = alto - barra, peq = ancho <= 900, h = e.s.hito, util = libre - cab;
+  suv = suv == null || quieto || Math.abs(scrollY - suv) < .4 ? scrollY : mezcla(suv, scrollY, .16);
+  const e = estadoEn(tramos, suv + .5, alto), libre = alto - barra, peq = ancho <= 900, h = e.s.hito, util = libre - cab;
   mx = mezcla(mx, raton[0], .05); my = mezcla(my, raton[1], .05);
-  // encuadre: la mitad derecha en pantallas anchas, la parte de arriba en móviles
-  const bx = ancho*(peq ? .5 : .755), by = cab + util*(peq ? .185 : .5), br = peq ? Math.min(ancho*.3, util*.165) : Math.min(ancho*.2, util*.36);
+  // encuadre: la mitad derecha en pantallas anchas, la franja de arriba en móviles
+  const bx = ancho*(peq ? .5 : .755), by = cab + util*(peq ? .18 : .5), br = peq ? Math.min(ancho*.3, util*.155) : Math.min(ancho*.2, util*.36);
   const zr = peq ? br*1.7 : Math.min(ancho*.36, util*.74);
-  e.f = peq ? br*1.08 : Math.min(ancho*.215, util*.45); e.x = bx + (peq ? 0 : e.zoom*(1 - limita(e.morf*1.4))*ancho*.045); e.y = by; e.r = mezcla(br, mezcla(zr, e.f, suave(e.morf)), e.zoom);
-  if (e.portada) { const k = e.portada; e.x = mezcla(e.x, ancho*(peq ? .5 : .79), k); e.y = mezcla(e.y, libre*(peq ? 1.02 : 1.13), k); e.r = mezcla(e.r, peq ? Math.max(ancho*.62, libre*.36) : libre*.82, k); if (!quieto) e.lon -= reloj*1.2*k; }
+  e.f = peq ? br*1.06 : Math.min(ancho*.215, util*.45); e.x = bx + (peq ? 0 : e.zoom*(1 - limita(e.morf*1.4))*ancho*.045); e.y = by; e.r = mezcla(br, mezcla(zr, e.f, suave(e.morf)), e.zoom);
+  if (e.portada) { const k = e.portada; e.x = mezcla(e.x, ancho*(peq ? .5 : .79), k); e.y = mezcla(e.y, libre*(peq ? 1.06 : 1.13), k); e.r = mezcla(e.r, peq ? Math.max(ancho*.62, libre*.36) : libre*.82, k); if (!quieto) e.lon -= reloj*1.2*k; }
   if (!quieto) { e.lon += Math.sin(reloj*.12)*4 - mx*10; e.lat += my*8; }
-  e.luz = .55 + .9*limita(e.t/TOTAL); e.dim = e.s.tipo === "banda" ? .6 : 1;
+  e.luz = .55 + .9*limita(e.t/TOTAL); e.dim = 1;
   const vuelta = quieto ? .5 : reloj; e.giro = (FRONTAL.has(e.figura) ? Math.sin(vuelta*.35)*.6 : vuelta*.28) + mx*1.2; e.incl = .32 + my*.8 + (FRONTAL.has(e.figura) ? -.2 : 0);
-  const tapado = e.s.tipo === "banda" && e.s.el.getBoundingClientRect().top <= cab && e.s.el.getBoundingClientRect().bottom >= libre;
-  if (!tapado) escena?.pinta(e, ancho, libre + 1, Math.min(devicePixelRatio || 1, 1.5), reloj);
-  // panel de texto
-  const p = h ? $("#panel-" + e.s.n) : null;
-  if (activo !== p || faseAct !== e.fase) {
-    if (activo && activo !== p) activo.classList.remove("on", "fa", "fb");
-    if (p) { p.classList.toggle("on", !!e.fase || (e.p > .4 && e.p < .6)); p.classList.toggle("fa", e.fase === "a"); p.classList.toggle("fb", e.fase === "b"); if (e.fase === "b" && faseAct !== "b") inicio = reloj; }
-    const sig = tramos[e.i+1]?.hito; if (sig) escena?.prepara(sig.figura);
-    activo = p; faseAct = e.fase;
-  }
-  if (p && e.fase === "b") { const f = p.querySelector("[data-arte]"), a = f && ARTE[f.dataset.arte]; if (a?.anima && (!a.lento || (a.n = (a.n || 0) + 1) % 4 === 1)) a.anima(f, quieto ? 6.4 : reloj - inicio, (es, en) => l === "es" ? es : en); }
-  const pin = $("#pin"), q = h && proyecta(e, ...h.g); pin.classList.toggle("on", !!(h && e.pin && q.z > .1)); if (h && e.pin) { pin.style.transform = `translate(${q.x}px,${q.y}px)`; pin.lastChild.textContent = elige(h.lugar, l); }
+  const y = scrollY, tapado = e.s.tipo === "banda" && e.s.top - y <= cab && e.s.top - y + e.s.el.offsetHeight >= libre;
+  if (!tapado) escena?.pinta({ ...e, y: e.y - cab }, ancho, util + 1, Math.min(devicePixelRatio || 1, 1.5), reloj);
+  const sig = tramos[e.i+1]; if (sig?.hito && e.p > .5) escena?.prepara(sig.hito.figura);
+  // en móvil la Tierra pasa por delante del texto solo dentro de su franja
+  const ant = tramos[e.i-1], franja = peq && h && !(sig && !sig.hito && sig.top - y < zona) && !(ant && !ant.hito && e.s.top - y > cab); lienzo.classList.toggle("franja", !!franja);
+  const pin = $("#pin"), q = h && proyecta(e, ...h.g); pin.classList.toggle("on", !!(e.pin && q.z > .1 && (!peq || q.y < zona - 14))); if (e.pin) { pin.style.transform = `translate(${q.x}px,${q.y}px)`; pin.lastChild.textContent = elige(h.lugar, l); }
   $("#velo").style.opacity = h ? 1 : 0;
+  rev.avanza(libre, quieto);
+  for (const x of laminas) { const r = x.el.getBoundingClientRect(); if (r.bottom > 0 && r.top < libre*.85) { x.t0 ??= reloj; if (!x.a.lento || (x.n = (x.n || 0) + 1) % 4 === 1) x.a.anima(x.el, quieto ? 6.4 : reloj - x.t0, (es, en) => l === "es" ? es : en); } else x.t0 = null; }
   actualizaMarcador($("#marcador"), e.t, l, _);
-  const i = e.s.id === "eim1" ? HITOS.length : e.s.n < 0 ? -1 : e.s.n < HITOS.length ? e.s.n : e.s.n + 1;
-  mover(e.t, i, i >= 0 ? elige(LINEA[i].t, l) : _({ inicio: "antes", centros: "centros", implica: "iT", futuro: "fT", fuentes: "m7" }[e.s.id]));
+  mover(e.t, puntos.findIndex(p => p.s === e.s.id), nombre(e.s), e.s.t0, e.s.t1, h?.campo || (e.s.id === "eim1" ? "riesgo" : e.s.id === "centros" ? "energia" : ""), e.p);
   sim.avanza(dt);
 }
-monta(); document.fonts?.ready.then(mide);
+monta(); document.fonts?.ready.then(mide); new ResizeObserver(mide).observe($("#recorrido"));
 let ov = innerWidth; addEventListener("resize", () => { if (innerWidth !== ov || innerWidth > 900) { ov = innerWidth; mide(); } });
-if (new URLSearchParams(location.search).has("prueba")) window.cuadro = cuadro; // para capturas automáticas
+if (new URLSearchParams(location.search).has("prueba")) Object.assign(window, { cuadro, estado: y => estadoEn(tramos, y, alto), tramos: () => tramos }); // para pruebas automáticas
 else requestAnimationFrame(function gira(ms) { cuadro(ms); requestAnimationFrame(gira); });

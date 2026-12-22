@@ -1,13 +1,20 @@
-// Una escena: el texto ocupa la mitad izquierda y va cambiando; la derecha queda para la Tierra y la malla.
+// Una escena: el texto baja por la mitad izquierda y se va encendiendo con el scroll.
+// La mitad derecha queda libre para la Tierra y la malla.
 import { fecha, MESES } from "../../dominio/tiempo.js";
 import { elige } from "../../aplicacion/idioma.js";
 import { palabras } from "../atomos/texto.js";
 import { laminaHito, laminaPrediccion } from "../moleculas/lamina.js";
-export function panel(h, id, l, _) {
-  const L = (es, en) => l === "es" ? es : en, pred = "p" in h || h.fijo, mes = MESES[l][h.f[1]-1];
-  const cuando = pred && !h.fijo ? `${_("hacia")} ${mes}${l === "es" ? " de " : " "}${h.f[0]}` : fecha(h.f, l);
-  return `<article class="panel" id="panel-${id}" aria-label="${elige(h.t, l)}"><div class="dentro">
-<p class="fecha">${cuando}<span>${elige(h.lugar, l)}</span></p><h2>${palabras(elige(h.t, l))}</h2>
-<div class="bloques"><div class="bl a"><p>${palabras(elige(h.a, l), 5)}</p></div>
-<div class="bl b"><h3>${pred ? _("espero") : _("cambio")}</h3><p>${palabras(elige(h.b, l), 2)}</p>${pred ? laminaPrediccion(h, l, _) : laminaHito(h, L)}</div></div></div></article>`;
+const cuando = (h, l, _) => {
+  if (h.epoca) return elige(h.epoca, l);
+  if (!("p" in h) && !h.cierre) return fecha(h.f, l);
+  const m = MESES[l][h.f[1]-1], y = h.f[0]; return h.cierre ? (l === "es" ? `${m[0].toUpperCase() + m.slice(1)} de ${y}` : `${m} ${y}`) : `${_("hacia")} ${m}${l === "es" ? " de " : " "}${y}`;
+};
+export function escena(h, id, n, l, _) {
+  const L = (es, en) => l === "es" ? es : en, pred = "p" in h || h.fijo, p = k => `<p class="scr">${palabras(elige(h[k], l))}</p>`;
+  const cifras = h.cifras ? `<dl class="cifras rev">${h.cifras.map(([es, en, t]) => `<div><dd>${L(es, en)}</dd><dt>${elige(t, l)}</dt></div>`).join("")}</dl>` : "";
+  return `<section class="escena" id="${id}" data-tipo="escena" data-h="${n}"><article class="col">
+<p class="fecha rev">${cuando(h, l, _)}<span>${elige(h.lugar, l)}</span></p><h2 class="scr">${palabras(elige(h.t, l))}</h2>${p("a")}${cifras}
+<h3 class="rev">${_("entender")}</h3>${p("x")}${h.arte ? laminaHito(h, L) : ""}
+<h3 class="rev">${pred || h.cierre ? _("espero") : h.epoca ? _("detalle") : _("cambio")}</h3>${p("b")}${h.arte ? "" : laminaPrediccion(h, l, _)}
+<h3 class="rev">${pred || h.cierre || h.epoca ? _("mientras") : _("detalle")}</h3>${p("n")}</article></section>`;
 }
